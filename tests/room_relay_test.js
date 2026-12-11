@@ -51,6 +51,13 @@ a.send(state(11, 10, { veh: { ty: 'sports', c: 0xff0000, y: 1, sp: 20, ln: 0, st
 clock += 70; r.step(clock);
 const s1 = b.of('st')[0].n[0];
 ok(s1.veh && s1.veh.ty === 'sports' && s1.veh.sp === 20 && s1.p[0] === 11, 'vehicle state relayed');
+a.send(state(11, 10, { veh: { ty: 'sedan', c: 1, y: 1, sp: 0, ln: 0, st: 0, of: 2, seat: 9 } }));
+clock += 70; r.step(clock);
+const s2 = b.of('st').pop().n[0];
+ok(s2.veh && s2.veh.of === 2 && s2.veh.seat === 3, 'passenger of/seat relayed + seat clamped');
+a.send(state(11, 10, { veh: { ty: 'sedan', c: 1, y: 1, sp: 0, ln: 0, st: 0, of: 'x', seat: 2 } }));
+clock += 70; r.step(clock);
+ok(b.of('st').pop().n[0].veh.of === undefined, 'bad of ignored');
 a.send(state(NaN, 0)); a.send({ t: 's', p: 'x' }); a.send({ t: 's', p: [1e9, 0, -1e9] });
 clock += 70; r.step(clock);
 ok(b.of('st').pop().n[0].p[0] === 20000, 'positions clamped, junk ignored');

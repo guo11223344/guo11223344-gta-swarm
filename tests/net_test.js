@@ -121,6 +121,10 @@ function rawConnect(port) {
     B.send({ t: 's', p: [5, 0, 5], yaw: 0, an: 0, wp: 'fists', hp: 100, veh: { ty: 'car', c: 255, y: 0, sp: 3, ln: 0, st: 0.5 }, sw: false });
     const sA = await A.wait((m) => m.t === 'st' && m.n.some((x) => x.id === wb.id)); ok(sA && sA.n.find((x) => x.id === wb.id).veh.ty === 'car', 'A receives B vehicle state');
 
+    B.send({ t: 's', p: [5, 0, 5], yaw: 0, an: 0, wp: 'fists', hp: 100, veh: { ty: 'car', c: 255, y: 0, sp: 3, ln: 0, st: 0.5, of: wa.id, seat: 2 }, sw: false });
+    const sP = await A.wait((m) => m.t === 'st' && m.n.some((x) => x.id === wb.id && x.veh && x.veh.of === wa.id));
+    ok(sP && sP.n.find((x) => x.id === wb.id).veh.seat === 2, 'passenger of/seat relayed');
+
     console.log('# chat');
     A.send({ t: 'chat', text: 'hello <script>alert(1)</script>' });
     const cB = await B.wait((m) => m.t === 'chat' && m.id === wa.id); ok(cB && !/[<>]/.test(cB.text) && cB.name === 'Alice', 'chat relayed + sanitized: ' + (cB && cB.text));

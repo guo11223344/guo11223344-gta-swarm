@@ -257,6 +257,7 @@
               ty: wpStr(v.ty) || 'car', c: Math.floor(num(v.c, 0, 0xffffff, 0)), y: r2(num(v.y, -1000, 1000, s.yaw)),
               sp: r2(num(v.sp, -500, 500, 0)), ln: r2(num(v.ln, -10, 10, 0)), st: r2(num(v.st, -1, 1, 0))
             };
+            if (num(v.of, 0, 65535, 0) >= 1) { s.veh.of = Math.floor(num(v.of, 0, 65535, 0)); s.veh.seat = Math.floor(num(v.seat, 1, 3, 1)); } // v8.7 passenger of driver id
           }
           p.state = s; p.dirty = true;
           if (p.dead && s.hp > 0 && s.an !== 5 && this.now() - p.deadAt > 500) p.dead = false;

@@ -129,9 +129,57 @@
       if (s.veh && typeof s.veh === 'object') {
         var v = p.veh || (p.veh = { ty: 'sedan', c: 0xcc2222, y: 0, sp: 0, ln: 0, st: 0 });
         v.ty = String(s.veh.ty || 'sedan').slice(0, 16); v.c = (s.veh.c | 0); v.y = num(s.veh.y); v.sp = num(s.veh.sp); v.ln = num(s.veh.ln); v.st = num(s.veh.st);
+        v.of = (s.veh.of | 0) > 0 ? (s.veh.of | 0) : 0; v.seat = v.of ? Math.max(1, Math.min(3, s.veh.seat | 0)) : 0; // v8.7 passenger
         p._vsp = v.sp; p._vst = v.st; p._vln = v.ln;
       } else p.veh = null;
     }
+  }
+
+  // ---------- v8.7 passengers (seat 0 = driver, 1..3 = riders) ----------
+  var ride = null;   // local player riding another player's car: { id, seat, proxy }
+  var SEAT = [[0.4, 0.45], [-0.4, 0.45], [0.4, -0.6], [-0.4, -0.6]];  // [left, forward] metres
+  function seatPos(out, pos, yaw, seat, ty) {
+    var o = (ty === 'motorbike' && seat === 1) ? [0, -0.7] : SEAT[seat | 0] || SEAT[1];
+    out.x = pos.x + Math.cos(yaw) * o[0] + Math.sin(yaw) * o[1]; out.z = pos.z - Math.sin(yaw) * o[0] + Math.cos(yaw) * o[1]; out.y = pos.y;
+    return out;
+  }
+  // the car a remote rider sits in: our own car, or a remote driver's car; null if it is gone
+  function driverOf(p) {
+    var id = p.veh && p.veh.of | 0; if (!id) return null;
+    if (id === myId) { var lv = G.state.player.vehicle; return (lv && lv.pos && !lv.isRider) ? { pos: lv.pos, yaw: lv.yaw || 0, ty: lv.type } : null; }
+    var D = players[id]; return (D && D._has && D.veh && !D.veh.of && D.an !== 5) ? { pos: D.pos, yaw: D.yaw, ty: D.veh.ty } : null;
+  }
+  function board() {
+    var st = G.state.player; if (!S || S.status !== 'online' || ride || st.vehicle || !st.pos) return null;
+    var best = null, bd = 5.5, i, q;
+    for (i = 0; i < plist.length; i++) {
+      q = plist[i]; if (!q.veh || q.veh.of || !q._has || q.an === 5) continue;
+      var d = sqrt((q.pos.x - st.pos.x) * (q.pos.x - st.pos.x) + (q.pos.z - st.pos.z) * (q.pos.z - st.pos.z));
+      if (d < bd) { bd = d; best = q; }
+    }
+    if (!best) return null;
+    var cap = G.vehicle && G.vehicle.seatCount ? G.vehicle.seatCount(best.veh.ty) : 4, taken = {}, seat = -1;
+    for (i = 0; i < plist.length; i++) { q = plist[i]; if (q.veh && q.veh.of === best.id) taken[q.veh.seat] = 1; }
+    for (i = 1; i < cap; i++) if (!taken[i]) { seat = i; break; }
+    if (seat < 0) { G.emit('killFeed', { text: '座位已滿（最多 ' + cap + ' 人）' }); return null; }
+    var ty = best.veh.ty, proxy = {
+      pos: new V3(best.pos.x, best.pos.y, best.pos.z), yaw: best.yaw, speed: 0, vel: { x: 0, z: 0 }, hp: 100, maxHp: 100, dead: false, isRider: true, driver: 'rider',
+      type: ty, color: best.veh.c | 0, spec: (G.vehicle && G.vehicle.specs && G.vehicle.specs[ty]) || {}, width: 2, length: 4.5, radius: 1.5, lean: 0, steerSm: 0,
+      control: { throttle: 0, steer: 0, brake: 0, handbrake: false }, signal: 0, sigMan: 0, sigAuto: 0, sigAutoT: 0
+    };
+    if (G.vehicle && G.vehicle.specs && G.vehicle.specs[ty]) { proxy.width = G.vehicle.specs[ty].W || 2; proxy.length = G.vehicle.specs[ty].L || 4.5; }
+    ride = { id: best.id, seat: seat, proxy: proxy };
+    st.vehicle = proxy;
+    G.emit('killFeed', { text: '搭乘 ' + (best.name || '玩家') + ' 的車（座位 ' + (seat + 1) + '/' + cap + '），F 下車' });
+    return proxy;
+  }
+  function rideTick() {
+    var st = G.state.player;
+    if (st.vehicle !== ride.proxy) { ride = null; return; }
+    var D = players[ride.id], gone = !S || S.status !== 'online' || !D || !D.veh || D.veh.of || D.an === 5 || (nowS() - D._seen) > STALE_S;
+    if (gone) { var px = ride.proxy; ride = null; st.vehicle = null; G.emit('vehicleExited', { vehicle: px, reason: 'driverGone' }); return; }
+    var px2 = ride.proxy;
+    seatPos(px2.pos, D.pos, D.yaw, ride.seat, D.veh.ty); px2.yaw = D.yaw; px2.speed = D._vsp; px2.steerSm = D._vst; px2.lean = D._vln; px2.control.steer = D._vst; px2.type = D.veh.ty;
   }
 
   // ---------- avatars ----------
@@ -236,7 +284,8 @@
     var dead = p.an === 5 || p.hp <= 0;
     if (dead) { if (!p._deadAt) p._deadAt = now; } else p._deadAt = 0;
     var showBody = !stale && !(dead && now - p._deadAt > DEAD_SHOW);
-    var inVeh = !!p.veh && !dead;
+    var rideD = (p.veh && p.veh.of && !dead) ? driverOf(p) : null;   // v8.7 passenger seated in someone's car
+    var inVeh = !!p.veh && !p.veh.of && !dead;
 
     // ghost vehicle
     if (inVeh && showBody) {
@@ -276,6 +325,7 @@
       m.visible = true;
       m.position.set(p.pos.x, p.pos.y, p.pos.z);
       m.rotation.y = p.yaw;
+      if (rideD) { seatPos(m.position, rideD.pos, rideD.yaw, p.veh.seat, rideD.ty); m.position.y -= 0.3; m.rotation.y = rideD.yaw; }
       if (p.dist < 90) {
         if (dead) {
           m.rotation.x += (-1.5 - m.rotation.x) * min(1, dt * 8); m.position.y += 0.18;
@@ -424,7 +474,7 @@
     for (var j = 0; j < plist.length; j++) {
       var p = plist[j];
       if (p._ramCd > 0) p._ramCd -= dt;
-      if (!p.veh || !p._ghost || !p._ghost.mesh.visible || p.an === 5 || p._ramCd > 0) continue;
+      if (!p.veh || p.veh.of || !p._ghost || !p._ghost.mesh.visible || p.an === 5 || p._ramCd > 0) continue;
       var sp = abs(p.veh.sp); if (sp <= 8) continue;
       var dx = p.pos.x - lp.x, dz = p.pos.z - lp.z, dy = p.pos.y - lp.y;
       var rr = st.vehicle ? 2.8 : 2.0;
@@ -448,6 +498,7 @@
         veh: { ty: v.type || 'sedan', c: (v.color | 0) || 0xcc2222, y: r2(num(v.yaw)), sp: r2(vsp), ln: r2(num(v.lean)), st: r2(clamp(num(v.steerSm !== undefined ? v.steerSm : (v.control && v.control.steer)), -1, 1)) },
         sw: false
       };
+      if (ride && v === ride.proxy) { o.veh.of = ride.id; o.veh.seat = ride.seat; }
     } else {
       var an = 0;
       if (dead) an = 5;
@@ -732,7 +783,7 @@
 
   var net = {
     connect: connect, disconnect: disconnect, hostRoom: hostRoom, joinRoom: joinRoom, leaveRoom: disconnect,
-    roomCode: function () { return S && S.room ? S.room.code : ''; }, isHost: function () { return roomRole === 'host'; }, sendChat: sendChat, getScores: getScores, defaultUrl: defaultUrl, colorOf: colorOf,
+    roomCode: function () { return S && S.room ? S.room.code : ''; }, isHost: function () { return roomRole === 'host'; }, sendChat: sendChat, getScores: getScores, defaultUrl: defaultUrl, colorOf: colorOf, board: board,
     players: players
   };
   Object.defineProperty(net, 'id', { get: function () { return myId; }, enumerable: true });
@@ -752,6 +803,7 @@
         try { resolveShot(d); } catch (e) { console.error('[net] resolveShot', e); }
       }
     });
+    G.on('vehicleExited', function (e) { if (ride && e && e.vehicle === ride.proxy) ride = null; });
     G.on('playerDied', function () {
       if (S.status !== 'online') return;
       var by = (clock - lastAtk.t < 6 && lastAtk.id) ? lastAtk.id : null;
@@ -767,6 +819,7 @@
   }
 
   function update(dt, game) {
+    if (ride) rideTick();
     if (!S || S.status !== 'online') return;
     var st = G.state, pst = st.player, rawDt = st.rawDt > 0 ? st.rawDt : dt;
     clock += rawDt;
@@ -794,7 +847,7 @@
       if (meleeCd <= 0 && P && P.weapon && P.weapon.id === 'fists' && inp && inp.mouseDown && pst.alive !== false && !pst.vehicle && !st.paused && !st.chatOpen && !P.swimming && plist.length) {
         meleeCd = 0.4; meleeCheck();
       }
-      if (plist.length && pst.alive !== false) ramCheck(rawDt, lp);
+      if (plist.length && pst.alive !== false && !ride) ramCheck(rawDt, lp);
 
       // state send
       sendT -= rawDt;

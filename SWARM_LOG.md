@@ -222,3 +222,11 @@ WASD 移動／開車、Shift 衝刺、Space 跳躍／手煞車、滑鼠視角、
 - 任務審查修正：marina_run 目的地改為與起點相連的海域（原本選到不連通的沼澤河，無法完成）；corner_store 店內搶劫現在算數（監聽 shopRobbed）；店內按 C 不再能切換角色（原本會卡死）；parkour 光球重抽到空地；inside_job 只在離銀行 60m 內因通緝失敗。
 - 未修（低嚴重）：big_score 在車上按 C 無提示、heist／inside_job 文字與判定位置、chase 時限、活動可用直升機／飛機啟動等。
 - 以上修正僅通過語法檢查與單元測試，尚未在瀏覽器重跑任務。
+
+## v8.7 多人乘坐（每車 4 座）
+- 座位：車 4 座（機車 2 座），座位 0 為駕駛。`Game.vehicle.seatCount(type)`、`v.seatCap`。
+- 乘客：附近沒有自己可上的車時，按 F 搭乘最近的線上玩家的車（`Game.net.board()`），自動選第一個空位；F 下車。駕駛離車、斷線或死亡時乘客自動下車。
+- 協定（向下相容，只新增）：狀態封包 `veh.of`（駕駛 id）、`veh.seat`（1–3）；`room.js`／`server.js` 轉送並限制範圍。舊版沒有這兩欄位時等同各開各車。
+- 乘客端用不入 `state.vehicles` 的代理車輛物件（`isRider`），其他模組照常把玩家視為在車內；遠端乘客以人形坐在駕駛的幽靈車座位位置。
+- 測試：net_client_test／net_test／room_relay_test 各新增乘客案例；兩個瀏覽器實測上下車、console 無錯誤。
+- 已知限制：乘客不能開槍或換座位；座位由乘客端自選，兩人同時上車可能搶到同一座；NPC／AI 車不能搭乘；乘客人形沒有坐姿動畫（僅下移 0.3m）；`net_test.js` 的 `/single` 失敗是因為沒有先跑 `node build.js` 產生單檔，與本次無關。

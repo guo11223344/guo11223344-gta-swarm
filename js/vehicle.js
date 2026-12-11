@@ -1401,6 +1401,7 @@
     var v = {
       mesh: info.group, pos: new THREE.Vector3(x || 0, 0, z || 0), yaw: yaw || 0, speed: 0,
       hp: opts.hp || s.hp, maxHp: opts.hp || s.hp, type: type, color: color,
+      seatCap: s.bike ? 2 : 4,
       driver: opts.driver || (type === 'police' && opts.cop ? 'cop' : null),
       control: { throttle: 0, steer: 0, brake: 0, handbrake: false },
       radius: s.W * 0.5 + 0.3, isCop: type === 'police', dead: false,
@@ -1602,6 +1603,8 @@
   }
 
   // ---------- enter / exit / horn ----------
+  // v8.7 seats: bike 2, everything else 4 (seat 0 = driver). Passengers are multiplayer riders, see net.js
+  function seatCount(type) { var sp = SPECS[type]; return sp && sp.bike ? 2 : 4; }
   function tryEnter() {
     var st = Game.state;
     if (!st.player || st.player.vehicle || !st.player.pos) return null;
@@ -1611,7 +1614,7 @@
       var d = Math.sqrt((v.pos.x - pp.x) * (v.pos.x - pp.x) + (v.pos.z - pp.z) * (v.pos.z - pp.z)) - v.width * 0.35;
       if (d < bd) { bd = d; best = v; }
     });
-    if (!best) return null;
+    if (!best) return (Game.net && Game.net.board) ? Game.net.board() : null; // v8.7: no car in reach -> try riding a teammate's car
     var prev = best.driver;
     best.driver = 'player';
     best.control.throttle = 0; best.control.steer = 0; best.control.brake = 0; best.control.handbrake = false;
@@ -2645,6 +2648,7 @@
     createVisual: createVisual,
     update: update,
     tryEnter: tryEnter,
+    seatCount: seatCount,
     exit: function () { return exitVehicle(false); },
     damage: damage,
     ignite: function (v) { if (v && !v.dead) startBurning(v); },

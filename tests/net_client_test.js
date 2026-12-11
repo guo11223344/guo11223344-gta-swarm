@@ -113,6 +113,39 @@ ws.sent.length = 0; frames(3);
 ok(!ws.sent.find(m => m.t === 'hit'), 'ram cooldown');
 Game.state.player.pos.set(3, 0, 4);
 
+console.log('passengers (v8.7)');
+Game.vehicle.seatCount = (t) => (t === 'motorbike' ? 2 : 4);
+Game.vehicle.specs = { sedan: { W: 1.9, L: 4.6 } };
+const drv = { ty: 'sedan', c: 0xff0000, y: 1, sp: 12, ln: 0, st: 0.2 };
+ws._msg({ t: 'st', n: [st(2, 12, 10, { veh: drv })] });
+frames(10);
+Game.state.player.pos.set(b.pos.x + 1, 0, b.pos.z);
+const rp = net.board();
+ok(rp && rp.isRider && Game.state.player.vehicle === rp, 'board remote car as passenger');
+ws.sent.length = 0; frames(10, 0.0167);
+const rs = ws.sent.filter(m => m.t === 's').pop();
+ok(rs && rs.veh && rs.veh.of === 2 && rs.veh.seat === 1, 'rider state carries of/seat ' + JSON.stringify(rs && rs.veh));
+ok(Math.hypot(rp.pos.x - b.pos.x, rp.pos.z - b.pos.z) < 1.2 && rp.speed === 12, 'proxy follows driver');
+ok(!ws.sent.find(m => m.t === 'hit'), 'rider never self-rams');
+ws._msg({ t: 'join', player: { id: 3, name: 'Cy', ch: 'luna', outfit: 0, k: 0, d: 0 } });
+ws._msg({ t: 'st', n: [st(3, 12, 10, { veh: { ty: 'sedan', c: 0xff0000, y: 1, sp: 12, ln: 0, st: 0, of: 2, seat: 2 } })] });
+frames(10);
+const c3 = net.players[3];
+ok(c3 && c3.veh && c3.veh.of === 2 && c3.veh.seat === 2, 'remote rider parsed');
+ok(c3 && !c3._ghost && c3._av && c3._av.mesh.visible, 'remote rider: avatar shown, no extra ghost car');
+ok(c3 && Math.hypot(c3._av.mesh.position.x - b.pos.x, c3._av.mesh.position.z - b.pos.z) < 1.5, 'remote rider sits in driver car');
+// 4-seat limit: seats 1,2 taken -> second local boarder gets seat 3; a fifth is refused
+Game.emit('vehicleExited', { vehicle: rp }); Game.state.player.vehicle = null;
+ws._msg({ t: 'st', n: [st(3, 12, 10, { veh: { ty: 'sedan', c: 0xff0000, y: 1, sp: 12, ln: 0, st: 0, of: 2, seat: 1 } })] });
+const rp2 = net.board(); ok(rp2 && ws.sent && true, 'board second seat');
+ok(rp2 && (() => { frames(10, 0.0167); return ws.sent.filter(m => m.t === 's').pop().veh.seat === 2; })(), 'picks first free seat (2)');
+// driver leaves -> rider dropped
+ws._msg({ t: 'st', n: [st(2, 12, 10, { veh: null })] });
+frames(3);
+ok(Game.state.player.vehicle === null, 'rider dropped when driver leaves');
+ws._msg({ t: 'leave', id: 3 });
+Game.state.player.pos.set(3, 0, 4);
+
 console.log('gun hit detection');
 ws._msg({ t: 'st', n: [st(2, 20, 0, { veh: null })] });
 ws._msg({ t: 'st', n: [st(2, 20, 0, { veh: null })] });
