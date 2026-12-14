@@ -722,6 +722,12 @@
         rs.push({ y: y, rx: rr[0] + st.inf, rz: rr[1] + st.inf, cx: x0, col: st.col, cell: st.cell, b: b1, b2: b2, w2: w2 });
       }
       g.loft(rs, { seg: SGL });
+      // v8.10: ankle cuffs on trousers and folded hems on shorts / trunks
+      if (M && bottom === 'pants') {
+        g.loft([0.055, 0.1, 0.135].map(function (yy, ci) { var cr = legRad(yy); return { y: yy, rx: cr[0] + (ci === 1 ? 0.017 : 0.021), rz: cr[1] + (ci === 1 ? 0.017 : 0.021), cx: x0, col: shade(L.botCol, 0.8), cell: botTexCell, b: bs }; }), { seg: SGL });
+      } else if (M && cutY !== null && cloth) {
+        g.loft([cutY - 0.014, cutY + 0.012, cutY + 0.046].map(function (yy, ci) { var cr = legRad(yy); return { y: yy, rx: cr[0] + (ci === 0 ? 0.026 : 0.03), rz: cr[1] + (ci === 0 ? 0.026 : 0.03), cx: x0, col: shade(L.botCol, 0.8), cell: botTexCell, b: bt }; }), { seg: SGL });
+      }
       // feet / shoes
       var shoe = L.barefoot ? 'bare' : (L.boots ? 'boot' : (L.shoeType || 'sneaker'));
       var shc = L.shoeCol;
@@ -762,6 +768,7 @@
     var pw = hipW * 0.5, pzz = 0.108 + (heavy ? 0.02 : 0);
     g.loft([{ y: 0.80, rx: pw * 0.8, rz: pzz * 0.85, col: pelCol, cell: pelCell, b: 1 }, { y: 0.86, rx: pw * 1.02, rz: pzz, col: pelCol, cell: pelCell, b: 1 }, { y: 0.93, rx: pw * 1.04, rz: pzz + 0.006, col: pelCol, cell: pelCell, b: 1 },
       { y: 1.0, rx: waistW * 0.5 + 0.004, rz: pzz, col: pelCol, cell: pelCell, b: 1, b2: 6, w2: 0.6 }, { y: 1.04, rx: waistW * 0.5 - 0.004, rz: pzz - 0.01, col: pelCol, cell: pelCell, b: 6 }], { seg: SGT });
+    if (M) g.loft([{ y: 0.80, rx: pw * 0.8, rz: pzz * 0.85, col: pelCol, cell: pelCell, b: 1 }, { y: 0.775, rx: pw * 0.55, rz: pzz * 0.62, col: pelCol, cell: pelCell, b: 1 }, { y: 0.755, rx: pw * 0.22, rz: pzz * 0.3, col: pelCol, cell: pelCell, b: 1 }], { seg: SGT }); // v8.10 rounded crotch
     if (bottom === 'skirt' || L.top === 'dress') {
       var skHem = L.top === 'dress' ? 0.55 : 0.64, flare = L.top === 'dress' ? 1.55 : 1.4;
       var skc = L.top === 'dress' ? L.topCol : L.botCol;
@@ -792,6 +799,10 @@
     }
     if (top === 'overalls' || top === 'hoodie') { /* shirt/body layer below */ }
     g.loft(tr, { seg: SGT });
+    if (M && !bare && (top === 'tee' || top === 'polo' || top === 'shirt' || top === 'hawaii' || top === 'stripe' || top === 'camo')) { // v8.10 stitched hem band with a slight flare
+      var hb0 = torsoRad(0.9), hb1 = torsoRad(0.95), hbc = shade(L.topCol, 0.88);
+      g.loft([{ y: 0.885, rx: hb0[0] + 0.021, rz: hb0[1] + 0.021, col: hbc, cell: topCell, b: 6, b2: 1, w2: 1 }, { y: 0.915, rx: hb0[0] + 0.015, rz: hb0[1] + 0.015, col: hbc, cell: topCell, b: 6, b2: 1, w2: 1 }, { y: 0.955, rx: hb1[0] + 0.012, rz: hb1[1] + 0.012, col: hbc, cell: topCell, b: 6, b2: 1, w2: 1 }], { seg: SGT });
+    }
     if (fem && M) {
       var bc = (top === 'bikini') ? L.swimCol : (bare ? sk : L.topCol);
       for (s = -1; s <= 1; s += 2) g.ell(s * 0.058, 1.322, 0.083, 0.062, 0.056, 0.058, bc, 6, { cell: bare ? CELL.skin : topCell, rx: -0.2 });

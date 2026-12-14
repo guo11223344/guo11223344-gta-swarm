@@ -437,6 +437,18 @@
     // nose
     g.fillStyle = 'rgba(110,70,60,.28)'; [-1, 1].forEach(function (s) { g.beginPath(); g.ellipse(FX(s * 0.0125), FY(0.088), 3.4, 2.2, s * 0.4, 0, TAU); g.fill(); });
     var ng = g.createLinearGradient(FX(-0.012), 0, FX(0.012), 0); ng.addColorStop(0, 'rgba(120,80,70,.14)'); ng.addColorStop(0.5, 'rgba(255,255,255,.25)'); ng.addColorStop(1, 'rgba(120,80,70,.14)'); g.fillStyle = ng; g.fillRect(FX(-0.012), FY(0.122), FX(0.012) - FX(-0.012), FY(0.088) - FY(0.122));
+    // v8.10: nose bridge shading, nostril wings, philtrum, nasolabial folds, chin & brow-bone shadow
+    [-1, 1].forEach(function (s) {
+      var bg = g.createLinearGradient(FX(s * 0.004), 0, FX(s * 0.02), 0); bg.addColorStop(0, 'rgba(90,55,45,0)'); bg.addColorStop(1, 'rgba(90,55,45,.16)');
+      g.fillStyle = bg; g.beginPath(); g.moveTo(FX(s * 0.005), FY(0.14)); g.quadraticCurveTo(FX(s * 0.018), FY(0.115), FX(s * 0.021), FY(0.09)); g.lineTo(FX(s * 0.005), FY(0.09)); g.fill();
+      g.strokeStyle = 'rgba(95,55,45,.34)'; g.lineWidth = 1.3; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(FX(s * 0.0135), FY(0.0925)); g.quadraticCurveTo(FX(s * 0.0205), FY(0.0865), FX(s * 0.0155), FY(0.0815)); g.stroke();
+      g.strokeStyle = 'rgba(95,55,45,.07)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(FX(s * 0.026), FY(0.088)); g.quadraticCurveTo(FX(s * 0.034), FY(0.07), FX(s * 0.031), FY(0.052)); g.stroke();
+      var bb = g.createRadialGradient(FX(s * 0.04), FY(0.16), 1, FX(s * 0.04), FY(0.16), 20); bb.addColorStop(0, 'rgba(255,255,255,.1)'); bb.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = bb; g.fillRect(0, 0, S, S);
+      var nm = g.createRadialGradient(FX(s * 0.04), FY(0.145), 1, FX(s * 0.04), FY(0.145), 14); nm.addColorStop(0, 'rgba(110,70,60,' + (F ? 0.1 : 0.16) + ')'); nm.addColorStop(1, 'rgba(110,70,60,0)'); g.fillStyle = nm; g.fillRect(0, 0, S, S);
+    });
+    g.strokeStyle = 'rgba(100,60,50,.1)'; g.lineWidth = 1; g.beginPath(); g.moveTo(FX(-0.004), FY(0.08)); g.lineTo(FX(-0.004), FY(0.0735)); g.moveTo(FX(0.004), FY(0.08)); g.lineTo(FX(0.004), FY(0.0735)); g.stroke();
+    var chg = g.createRadialGradient(FX(0), FY(0.038), 1, FX(0), FY(0.038), 18); chg.addColorStop(0, 'rgba(90,55,45,.18)'); chg.addColorStop(1, 'rgba(90,55,45,0)'); g.fillStyle = chg; g.fillRect(0, 0, S, S);
     // mouth
     var my = FY(F ? 0.0685 : 0.0665), mw = (F ? 0.0215 : 0.0225) / 0.2 * S, lipC = look.lip || (F ? cssHex(base.lips) : cssHex(shade(base.lips, 0.85)));
     g.fillStyle = lipC; g.beginPath(); g.moveTo(FX(0) - mw, my);
@@ -444,6 +456,10 @@
     g.quadraticCurveTo(FX(0), my + (F ? 11 : 6.5), FX(0) - mw, my); g.fill();
     g.strokeStyle = 'rgba(60,20,20,.55)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(FX(0) - mw, my); g.quadraticCurveTo(FX(0), my + 1.5, FX(0) + mw, my); g.stroke();
     if (F) { g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.ellipse(FX(0), my + 4.2, 6, 1.6, 0, 0, TAU); g.fill(); }
+    // v8.10: shadow under lower lip + darker upper lip + corner dimples
+    g.fillStyle = 'rgba(0,0,0,.13)'; g.beginPath(); g.moveTo(FX(0) - mw, my); g.quadraticCurveTo(FX(0) - mw * 0.45, my - (F ? 8 : 5), FX(0), my - (F ? 4.5 : 3)); g.quadraticCurveTo(FX(0) + mw * 0.45, my - (F ? 8 : 5), FX(0) + mw, my); g.quadraticCurveTo(FX(0), my + 1.2, FX(0) - mw, my); g.fill();
+    var lsg = g.createRadialGradient(FX(0), my + (F ? 14 : 10), 1, FX(0), my + (F ? 14 : 10), 12); lsg.addColorStop(0, 'rgba(90,55,45,.2)'); lsg.addColorStop(1, 'rgba(90,55,45,0)'); g.fillStyle = lsg; g.fillRect(0, 0, S, S);
+    g.strokeStyle = 'rgba(80,40,35,.14)'; g.lineWidth = 1; [-1, 1].forEach(function (s) { g.beginPath(); g.moveTo(FX(0) + s * (mw + 1), my - 2); g.lineTo(FX(0) + s * (mw + 2.5), my + 1.5); g.stroke(); });
     // stubble / jaw shadow
     if (look.stubble !== false && !F) {
       var jg = g.createLinearGradient(0, FY(0.1), 0, FY(0.02)); jg.addColorStop(0, 'rgba(40,28,22,0)'); jg.addColorStop(1, 'rgba(40,28,22,.35)'); g.fillStyle = jg; g.fillRect(0, FY(0.1), S, FY(0.02) - FY(0.1));
