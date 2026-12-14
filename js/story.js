@@ -94,6 +94,7 @@
     var w = G.world; if (!w || !w.isWater) return null;
     var half = worldSize() / 2, best = null, bd = -Infinity, step = worldSize() / 45;
     for (var x = -half; x <= half; x += step) for (var z = -half; z <= half; z += step) {
+      if (Math.abs(x) > half - 30 || Math.abs(z) > half - 30) continue; // v8.8: keep clear of the boundary walls
       if (!isWater(x, z) || !isWater(x + 6, z) || !isWater(x - 6, z) || !isWater(x, z + 6) || !isWater(x, z - 6)) continue;
       var dd = d2(x, z, fromX, fromZ);
       if (dd < minDist * minDist) continue;

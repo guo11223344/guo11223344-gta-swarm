@@ -20,6 +20,8 @@
 
   // ---------- type specs ----------
   // L length(z), W width(x), bh body height, ch cabin height, clear ground clearance, wr wheel radius
+  // v8.8: ground vehicles are scaled down (top speed + acceleration); Shift = nitro (x1.4, ~5 s per full tank, ~8 s to refill)
+  var LAND_SCALE = 0.75, NITRO_MULT = 1.4, NITRO_DRAIN = 1 / 5, NITRO_REFILL = 1 / 8;
   var SPECS = {
     sedan:  { L: 4.4, W: 1.9,  bh: 0.7,  ch: 0.55, clear: 0.35, wr: 0.36, cabZ: -0.1,  cabL: 2.2, maxSpeed: 38, accel: 14, hp: 260, grip: 8,   mass: 1.0, steer: 0.55 },
     sports: { L: 4.4, W: 1.95, bh: 0.5,  ch: 0.4,  clear: 0.28, wr: 0.34, cabZ: -0.3,  cabL: 1.9, maxSpeed: 52, accel: 22, hp: 200, grip: 9.5, mass: 0.9, steer: 0.6 },
@@ -1675,6 +1677,7 @@
     }
     c.steer = (left ? 1 : 0) - (right ? 1 : 0); // + = left (yaw increases)
     c.handbrake = !!k['Space'];
+    v.boostOn = !!(k['ShiftLeft'] || k['ShiftRight']); // v8.8 nitro
     // turn signals: Q = left toggle, Z = right toggle; auto blink when steering hard at low speed
     var qd = !!k['KeyQ'], zd = !!k['KeyZ'];
     if (qd && !v.kQ) { v.sigMan = v.sigMan === -1 ? 0 : -1; v.sigYaw0 = v.yaw; }
@@ -1925,7 +1928,12 @@
     var thr = clamp(c.throttle || 0, -1, 1), brk = clamp(c.brake || 0, 0, 1), hand = !!c.handbrake;
     var steerT = clamp(c.steer || 0, -1, 1);
     if (v.dead || v.sinkT > 0 || v.fallen) { thr = 0; brk = v.fallen ? 0.5 : 0.15; steerT = 0; hand = false; }
-    var pw = v.power || 1, ms = s.maxSpeed * pw;
+    var pw = v.power || 1;
+    if (!boat) pw *= LAND_SCALE;
+    if (v.nitro === undefined) v.nitro = 1;
+    if (v.boostOn && v.driver === 'player' && thr > 0 && v.nitro > 0 && !v.dead) { pw *= NITRO_MULT; v.nitro = max(0, v.nitro - NITRO_DRAIN * dt); v.boosting = true; }
+    else { v.boosting = false; v.nitro = min(1, v.nitro + NITRO_REFILL * dt); }
+    var ms = s.maxSpeed * pw;
     var wet = 1 - 0.3 * RAIN, acc = s.accel * (1 - 0.18 * RAIN) * pw, inW = false;
     if (boat) {
       inW = v.inWater = waterAt(v.pos.x, v.pos.z);

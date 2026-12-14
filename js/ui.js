@@ -2015,6 +2015,7 @@
     if (veh) {
       el.spanel.style.display = 'block'; el.wpanel.style.display = 'none'; el.speed.style.display = 'block';
       el.speed.innerHTML = Math.round(Math.abs(veh.speed || 0) * 3.6) + '<small>' + (veh.type === 'boat' ? '節' : 'km/h') + '</small>';
+      if (veh.spec && !veh.isRider && !veh.spec.air && !veh.spec.heli) el.speed.innerHTML += '<small> · Shift 氮氣 ' + Math.round((veh.nitro === undefined ? 1 : veh.nitro) * 100) + '%</small>';
     } else {
       el.spanel.style.display = 'none'; el.wpanel.style.display = 'block';
       var wid = wp ? wp.id : 'pistol';
