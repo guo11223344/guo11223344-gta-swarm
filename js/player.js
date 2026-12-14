@@ -2787,7 +2787,8 @@
       camBase.set(veh.pos.x, (veh.pos.y || 0) + 1.6, veh.pos.z);
       var sp = Math.abs(veh.speed || 0);
       tdist = 7 + Math.min(sp, 45) * 0.12;
-      tfov = 65 + Math.min(sp, 50) * 0.6;
+      tfov = 65 + Math.min(sp, 50) * 0.6 + (veh.boosting ? 7 : 0) + clamp((veh.accSm || 0) * 0.4, 0, 3);  // v8.8 acceleration feel: FOV kick
+      tdist += (veh.boosting ? 1.2 : 0);
       tlook = clamp((veh.speed || 0) * 0.14, -6, 8);
       if (now - lastMouseMove > 1.2 && sp > 2) {
         var target = veh.yaw + ((veh.speed || 0) < -3 ? PI : 0);

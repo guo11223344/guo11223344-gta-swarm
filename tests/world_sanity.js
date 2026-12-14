@@ -63,7 +63,7 @@ assert(W.safehouses.some(h => W.zoneAt(h.door.x, h.door.z).type === 'suburb'));
 for (const h of W.safehouses) assert(!W.collide(h.door.x, h.door.z, 0.5) && !W.isWater(h.door.x, h.door.z), 'safehouse door ' + h.id);
 
 // --- walls ---
-assert(W.collide(702, 0, 0.5) && !W.collide(447, 0, 0.5) && W.collide(-447, 0, 0.5) && W.collide(0, 447, 0.5) && W.collide(0, -447, 0.5));
+assert(W.collide(902, 0, 0.5) && !W.collide(447, 0, 0.5) && !W.collide(600, 600, 0.5) && W.collide(600, 902, 0.5) && W.collide(600, -902, 0.5) && W.collide(360, 600, 0.5) && W.collide(-447, 0, 0.5) && W.collide(0, 447, 0.5) && W.collide(0, -447, 0.5));
 const b = W.colliders[0], h = W.collide((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 0.5);
 assert(h && h.pen > 0 && 'nx' in h && 'nz' in h && 'x' in h && 'z' in h);
 

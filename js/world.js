@@ -22,7 +22,7 @@
   var NS_Z0 = -360, NS_Z1 = 360, EW_X0 = -360, EW_X1 = 310;  // grid road extents
   var BEACH_X = 326;      // sand starts (east of promenade + boardwalk)
   var SHORE_X = 380;      // ocean starts
-  var WALL_X = 700;       // v8.8: east wall pushed out over the sea (was HW = 445) so boats can reach far water
+  var WALL_X = 900, SEA_Z = 900;   // v8.8: the sea (x >= SHORE_X) is a bigger box than the land: east wall x=900, north/south sea walls z=+-900 (land walls stay at +-445)
   var WATER_Y = -0.3;
   var DAY_LEN = 240;
   var PARK = { cx: -100, cz: 100 };
@@ -501,10 +501,13 @@
   }
 
   function genWalls() {
-    addCollider(WALL_X, WALL_X + 60, -HW - 60, HW + 60, 10, 'wall');
+    addCollider(WALL_X, WALL_X + 60, -SEA_Z - 60, SEA_Z + 60, 10, 'wall');
     addCollider(-HW - 60, -HW, -HW - 60, HW + 60, 10, 'wall');
-    addCollider(-HW - 60, WALL_X + 60, -HW - 60, -HW, 10, 'wall');
-    addCollider(-HW - 60, WALL_X + 60, HW, HW + 60, 10, 'wall');
+    addCollider(-HW - 60, SHORE_X - 40, -HW - 60, -HW, 10, 'wall');
+    addCollider(-HW - 60, SHORE_X - 40, HW, HW + 60, 10, 'wall');
+    // sea box: closes the coast line north/south of the map (x 340..392) and runs the sea walls out to +-SEA_Z
+    addCollider(SHORE_X - 40, SHORE_X + 12, -SEA_Z - 60, -HW, 10, 'wall'); addCollider(SHORE_X - 40, SHORE_X + 12, HW, SEA_Z + 60, 10, 'wall');
+    addCollider(SHORE_X + 12, WALL_X + 60, -SEA_Z - 60, -SEA_Z, 10, 'wall'); addCollider(SHORE_X + 12, WALL_X + 60, SEA_Z, SEA_Z + 60, 10, 'wall');
     // causeway + port-road bridge railings, pier railings, lifeguard towers, pier hut
     var cx0 = CANAL.x0 - 2, cx1 = CANAL.x1 + 2;
     addCollider(cx0, cx1, -361.2, -360.6, 1.2, 'rail'); addCollider(cx0, cx1, -333.6, -333, 1.2, 'rail');
