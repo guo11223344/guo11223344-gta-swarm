@@ -3114,6 +3114,7 @@
     var rdr2 = Game.renderer;
     if (rdr2) rdr2.toneMappingExposure = 1.12 + 0.3 * night + 0.1 * dusk - rain * 0.08;
     S.lampMat.color.setHex(0x555555).lerp(cTmp.setHex(0xffe6a0), night);
+    lampLights(night, rain);
     S.poolMat.opacity = night * 0.4 * (1 + rain * 0.4);
     S.starMat.opacity = clamp((night - 0.35) / 0.65, 0, 1) * (1 - rain);
     S.moon.visible = false;
@@ -3229,6 +3230,31 @@
     if (cam) S.rainMat.uniforms.cam.value.copy(cam.position);
     S.rainMat.uniforms.time.value = S.time % 1000;
     S.rainMat.uniforms.alpha.value = 0.55 + 0.3 * r;
+  }
+
+  // v8.9: 4 warm point lights that follow the street lamps nearest to the camera (night only, not on low quality)
+  var LL = null, llT = 0;
+  function lampLights(night, rain) {
+    var sc = Game.scene, q = Game.settings && Game.settings.quality, cam = S.camera || Game.camera;
+    if (!sc || !cam || q === 'low' || !lamps.length) return;
+    var i, j, L;
+    if (!LL) { LL = []; for (i = 0; i < 4; i++) { L = new THREE.PointLight(0xffc27a, 0, 28, 2); L.userData.t = new THREE.Vector3(0, -50, 0); L.position.set(0, -50, 0); sc.add(L); LL.push(L); } }
+    var want = night * 2.2 * (1 - rain * 0.3);
+    llT -= 0.016;
+    if (llT <= 0 && want > 0.02) {
+      llT = 0.35; var px = cam.position.x, pz = cam.position.z, best = [-1, -1, -1, -1], bd = [1e12, 1e12, 1e12, 1e12];
+      for (i = 0; i < lamps.length; i++) {
+        var dx = lamps[i].x - px, dz = lamps[i].z - pz, d = dx * dx + dz * dz;
+        if (d > 45 * 45) continue;
+        for (j = 0; j < 4; j++) if (d < bd[j]) { for (var k = 3; k > j; k--) { bd[k] = bd[k - 1]; best[k] = best[k - 1]; } bd[j] = d; best[j] = i; break; }
+      }
+      for (j = 0; j < 4; j++) { var tp = LL[j].userData.t; if (best[j] >= 0) tp.set(lamps[best[j]].x, 5.4, lamps[best[j]].z); else tp.set(0, -50, 0); }
+    }
+    for (j = 0; j < 4; j++) {
+      L = LL[j]; var t = L.userData.t, far = t.y < -10;
+      if (far) L.position.y = -50; else if (L.position.y < -10) L.position.copy(t); else L.position.lerp(t, 0.18);
+      L.intensity += ((far ? 0 : want) - L.intensity) * 0.12;
+    }
   }
 
   // ---------- v8 runtime: grass ring buffer, clouds, sun/moon billboards ----------

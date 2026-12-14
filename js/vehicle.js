@@ -171,12 +171,24 @@
     return new THREE.CanvasTexture(c);
   }
   // cheap shared environment: 6 small canvases (sky / horizon glow / skyline silhouettes / asphalt)
-  function envTexture() {
+  function envTexture(night) {
     if (!makeCanvas(1, 1) || !THREE.CubeTexture) return null;
     var faces = [], f, i;
     for (f = 0; f < 6; f++) {
-      var c = makeCanvas(64, 64), g = c.getContext('2d');
-      if (f === 2) { var gs = g.createRadialGradient(32, 32, 4, 32, 32, 46); gs.addColorStop(0, '#e9f3ff'); gs.addColorStop(1, '#8fb6e0'); g.fillStyle = gs; g.fillRect(0, 0, 64, 64); }
+      var c = makeCanvas(128, 128), g = c.getContext('2d'); g.scale(2, 2);
+      if (night) { // v8.9: night variant - dark sky, warm lamp spots and neon strips so the paint still catches light
+        var ng = g.createLinearGradient(0, 0, 0, 64); ng.addColorStop(0, '#0b1236'); ng.addColorStop(0.46, '#1b2350'); ng.addColorStop(0.5, '#3a2a55'); ng.addColorStop(0.53, '#14151c'); ng.addColorStop(1, '#0a0b0f');
+        g.fillStyle = f === 3 ? '#0c0d10' : ng; g.fillRect(0, 0, 64, 64);
+        if (f === 2) { g.fillStyle = 'rgba(200,215,255,0.5)'; g.beginPath(); g.arc(40, 24, 5, 0, 6.3); g.fill(); }
+        else if (f !== 3) {
+          g.fillStyle = 'rgba(40,46,70,0.9)'; for (i = 0; i < 9; i++) { var nbw = 4 + Math.random() * 7, nbh = 3 + Math.random() * 14; g.fillRect(i * 7 + Math.random() * 3, 33 - nbh, nbw, nbh); }
+          var neon = ['#ff3ea5', '#35e0ff', '#ffb347', '#b48aff'];
+          for (i = 0; i < 7; i++) { g.fillStyle = neon[i % 4]; g.fillRect((Math.random() * 60) | 0, 14 + ((Math.random() * 16) | 0), 2 + ((Math.random() * 4) | 0), 2); }
+          g.fillStyle = 'rgba(255,214,140,0.95)'; for (i = 0; i < 4; i++) g.fillRect(6 + i * 16, 36, 3, 3);
+        }
+        faces.push(c); continue;
+      }
+      if (f === 2) { var gs = g.createRadialGradient(32, 32, 4, 32, 32, 46); gs.addColorStop(0, '#e9f3ff'); gs.addColorStop(1, '#8fb6e0'); g.fillStyle = gs; g.fillRect(0, 0, 64, 64); g.fillStyle = 'rgba(255,248,225,0.95)'; g.beginPath(); g.arc(24, 22, 6, 0, 6.3); g.fill(); }
       else if (f === 3) { g.fillStyle = '#26272a'; g.fillRect(0, 0, 64, 64); }
       else {
         var gr = g.createLinearGradient(0, 0, 0, 64);
@@ -196,7 +208,7 @@
   var M = {};
   function initMaterials() {
     if (M.trim) return;
-    M.env = envTexture();
+    M.envDay = envTexture(false); M.envNight = envTexture(true); M.env = M.envDay;
     M.trim = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.55, roughness: 0.38, envMap: M.env, envMapIntensity: 1 });
     M.glass = new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, shininess: 160, specular: 0xcfe4ff, transparent: true, opacity: 0.58, envMap: M.env, combine: THREE.MixOperation, reflectivity: 0.32 });
     M.atlas = plateAtlas();
@@ -1187,7 +1199,8 @@
     var info = { group: root, bodyG: bodyG, spec: s, tpl: T, wheels: [], front: [], pivots: [], casters: [], lampKey: -1, shadow: null, lod: -1, hoodGone: false,
       ls: { head: 0, tail: 0, sl: false, sr: false, pol: 0, nav: 0, dark: false } };
     var metal = (type === 'police' || type === 'van' || type === 'truck' || type === 'bus' || type === 'ambulance' || type === 'icecream' || type === 'pickup') ? 0.15 : (type === 'supercar' || type === 'limo' || type === 'monster') ? 0.5 : 0.4;
-    var bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: s.boat ? 0.05 : metal, roughness: s.boat ? 0.35 : 0.28, envMap: M.env, envMapIntensity: 1, side: THREE.DoubleSide });
+    var bodyMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, metalness: s.boat ? 0.05 : metal, roughness: s.boat ? 0.35 : 0.28, envMap: M.env, envMapIntensity: 1, side: THREE.DoubleSide });
+    if (!s.boat && THREE.MeshPhysicalMaterial) { bodyMat.clearcoat = metal < 0.2 ? 0.3 : 0.5; bodyMat.clearcoatRoughness = 0.05; bodyMat.reflectivity = 0.5; } // v8.9 lacquer layer
     info.bodyMat = bodyMat;
     var bGeo = T.body.geo.clone(); setColors(bGeo, T.body.tone, cols);
     var body = new THREE.Mesh(bGeo, bodyMat); bodyG.add(body); info.body = body; info.bodyGeo = bGeo; info.bodySg = T.body.sg; info.casters.push(body);
@@ -2333,7 +2346,8 @@
       }
       var k = 0.5 + 0.5 * hpf; info.bodyMat.color.setRGB(k, k, k);
     }
-    if (abs(info.bodyMat.envMapIntensity - ENVI) > 0.02) info.bodyMat.envMapIntensity = ENVI;
+    var paintEnv = ENVI * (s.boat ? 1 : 1.0);
+    if (abs(info.bodyMat.envMapIntensity - paintEnv) > 0.02) info.bodyMat.envMapIntensity = paintEnv;
     // wheels / fork / outboard
     v.wheelRot += v.speed * dt / (s.wr || 0.3);
     var i, sa = v.steerSm * s.steer * 0.8;
@@ -2476,6 +2490,16 @@
     if (inf.shadow) inf.shadow.geometry.dispose();
   }
 
+  // v8.9: swap the shared reflection cube between a day sky and a night street (neon / lamps) when it gets dark
+  var envNightOn = false;
+  function envVariant(night, list) {
+    if (night === envNightOn || !M.envDay || !M.envNight) return;
+    envNightOn = night; M.env = night ? M.envNight : M.envDay;
+    if (M.trim) M.trim.envMap = M.env;
+    if (M.glass) M.glass.envMap = M.env;
+    for (var i = 0; i < list.length; i++) { var bm = list[i].info && list[i].info.bodyMat; if (bm) bm.envMap = M.env; }
+    if (night) ENVI = Math.max(ENVI, 0.8);
+  }
   function update(dt, game) {
     if (!ready) initAll();
     T += dt;
@@ -2487,6 +2511,7 @@
     if (!seeded && st.running && Game.world && Game.world.spawnPoints) seedWorld();
     var day = clamp((0.27 - abs(tod - 0.5)) / 0.05, 0, 1);
     ENVI = 0.3 + 0.7 * day;
+    envVariant(day < 0.35 && !(st.interior), list);
     if (M.trim && abs(M.trim.envMapIntensity - ENVI) > 0.02) M.trim.envMapIntensity = ENVI;
     if (M.glass) M.glass.reflectivity = 0.14 + 0.2 * day;
     var sub = max(1, Math.ceil(dt / 0.0167)), sdt = dt / sub;

@@ -123,7 +123,9 @@
   var FX = (function () {
     var host = document.createElement('div'); host.id = 'fx-root';
     function mk(id) { var d = document.createElement('div'); d.id = id; d.className = 'fx'; host.appendChild(d); return d; }
-    var grade = mk('fx-grade'), vig = mk('fx-vig'), grain = mk('fx-grain'), speed = mk('fx-speed'), rain = mk('fx-rain');
+    var grade = mk('fx-grade'), vig = mk('fx-vig'), grain = mk('fx-grain'), speed = mk('fx-speed'), rain = mk('fx-rain'), glare = mk('fx-glare');
+    glare.style.cssText = 'opacity:0;mix-blend-mode:screen;background:radial-gradient(circle at var(--gx,50%) var(--gy,30%),rgba(255,236,190,.85) 0,rgba(255,200,120,.38) 9%,rgba(255,160,90,.14) 26%,rgba(255,150,90,0) 55%)';
+    var sunV = null;
     // film grain tile
     try {
       var c = document.createElement('canvas'); c.width = c.height = 128; var x = c.getContext('2d'), im = x.createImageData(128, 128);
@@ -153,6 +155,17 @@
       cur.b += (tgt - cur.b) * Math.min(1, dt * 4);
       speed.style.opacity = cur.b < 0.02 ? 0 : (cur.b * 0.55).toFixed(3);
       rain.style.opacity = rn > 0.3 && !low ? Math.min(1, (rn - 0.3) * 1.6).toFixed(2) : 0;
+      // v8.9 sun glare: soft bloom around the sun when it is in front of the camera (day/dusk only)
+      try {
+        var sd = G.world && G.world.sunDir, cm = G.camera;
+        if (sd && cm && !low && !st.interior && sd.y > -0.02) {
+          sunV = sunV || new THREE.Vector3(); sunV.set(cm.position.x + sd.x * 900, cm.position.y + sd.y * 900, cm.position.z + sd.z * 900).project(cm);
+          var inFront = sunV.z < 1 && Math.abs(sunV.x) < 1.6 && Math.abs(sunV.y) < 1.6, ga = 0;
+          if (inFront) ga = Math.max(0, 1 - Math.hypot(sunV.x, sunV.y) / 1.5) * Math.min(1, sd.y * 5 + 0.25) * (1 - Math.min(1, rn * 1.2)) * 0.8;
+          glare.style.setProperty('--gx', ((sunV.x * 0.5 + 0.5) * 100).toFixed(1) + '%'); glare.style.setProperty('--gy', ((0.5 - sunV.y * 0.5) * 100).toFixed(1) + '%');
+          glare.style.opacity = ga.toFixed(3);
+        } else glare.style.opacity = 0;
+      } catch (e) { glare.style.opacity = 0; }
       acc += dt; if (acc < 0.25) return; acc = 0;
       // colour grade by sun elevation: golden/pink at the horizon, cool blue at night, grey in rain
       var day = Math.max(0, Math.min(1, (sy + 0.05) / 0.4)), dusk = Math.max(0, 1 - Math.abs(sy) / 0.3), night = Math.max(0, Math.min(1, (0.05 - sy) / 0.25));
