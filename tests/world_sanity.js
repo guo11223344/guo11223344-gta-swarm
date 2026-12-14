@@ -63,7 +63,26 @@ assert(W.safehouses.some(h => W.zoneAt(h.door.x, h.door.z).type === 'suburb'));
 for (const h of W.safehouses) assert(!W.collide(h.door.x, h.door.z, 0.5) && !W.isWater(h.door.x, h.door.z), 'safehouse door ' + h.id);
 
 // --- walls ---
-assert(W.collide(902, 0, 0.5) && !W.collide(447, 0, 0.5) && !W.collide(600, 600, 0.5) && W.collide(600, 902, 0.5) && W.collide(600, -902, 0.5) && W.collide(360, 600, 0.5) && W.collide(-447, 0, 0.5) && W.collide(0, 447, 0.5) && W.collide(0, -447, 0.5));
+assert(W.collide(902, 0, 0.5) && W.collide(-902, 0, 0.5) && W.collide(0, 902, 0.5) && W.collide(0, -902, 0.5), 'outer sea walls');
+assert(!W.collide(447, 0, 0.5) && !W.collide(-447, 0, 0.5) && !W.collide(600, 600, 0.5) && !W.collide(-600, 0, 0.5) && !W.collide(0, -600, 0.5), 'seas are open');
+// enclosure: flood fill from the spawn over everything not blocked by a collider; no dry land outside the map may be reachable
+{
+  const STEP = 10, R = 940, N = Math.round(2 * R / STEP) + 1, seen = new Uint8Array(N * N), ix = (x) => Math.round((x + R) / STEP);
+  const sp = W.spawnPoints.player, q = [[ix(sp.x), ix(sp.z)]]; seen[q[0][0] * N + q[0][1]] = 1;
+  let leaks = 0, reached = 0, maxSeaX = -1e9, minSeaX = 1e9, minSeaZ = 1e9, maxSeaZ = -1e9;
+  while (q.length) {
+    const [a, c] = q.pop(), x = a * STEP - R, z = c * STEP - R; reached++;
+    if (!W.isWater(x, z) && (Math.abs(x) > 450 || Math.abs(z) > 450)) leaks++;
+    if (W.isWater(x, z)) { maxSeaX = Math.max(maxSeaX, x); minSeaX = Math.min(minSeaX, x); minSeaZ = Math.min(minSeaZ, z); maxSeaZ = Math.max(maxSeaZ, z); }
+    for (const [da, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const na = a + da, nc = c + dc; if (na < 0 || nc < 0 || na >= N || nc >= N || seen[na * N + nc]) continue;
+      seen[na * N + nc] = 1; if (W.collide(na * STEP - R, nc * STEP - R, 0.5)) continue; q.push([na, nc]);
+    }
+  }
+  assert(leaks === 0, 'dry land outside the map is reachable: ' + leaks + ' cells');
+  assert(maxSeaX > 850 && minSeaX < -850 && minSeaZ < -850 && maxSeaZ > 850, 'seas reachable to the outer walls ' + [minSeaX, maxSeaX, minSeaZ, maxSeaZ]);
+  console.log('enclosure ok: reached ' + reached + ' cells, sea extent x ' + minSeaX + '..' + maxSeaX + ' z ' + minSeaZ + '..' + maxSeaZ);
+}
 const b = W.colliders[0], h = W.collide((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 0.5);
 assert(h && h.pen > 0 && 'nx' in h && 'nz' in h && 'x' in h && 'z' in h);
 
